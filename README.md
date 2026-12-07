@@ -6,7 +6,7 @@
 
 | 内容 | 路径 |
 |------|------|
-| 可玩产物（单文件 HTML，2.3MB） | [`output/game.html`](output/game.html) |
+| 可玩产物（单文件 HTML，2.0MB） | [`output/game.html`](output/game.html) |
 | 完整工程 | 当前仓库 |
 | 设计文档 | [`doc/README.md`](doc/README.md) |
 
@@ -14,8 +14,7 @@
 
 | 指标 | 数值 |
 |------|------|
-| 最终产物 | 2.3 MB（单 HTML，自包含） |
-| 资源体积 | 52.3 MB → 0.8 MB |
+| 最终产物 | 2.0 MB（单 HTML，自包含） |
 | 场景数量 | 1 |
 | 外链 / 运行时请求 | 0 |
 | 设计分辨率 | 720 × 1280（竖屏） |

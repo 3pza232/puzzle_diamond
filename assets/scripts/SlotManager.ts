@@ -1,6 +1,5 @@
 import { _decorator, Component, Node, Prefab, UITransform, Vec3, v3, instantiate } from 'cc';
 import { GRID_COLS, GRID_ROWS, SLOT_DATA } from './Config';
-import { difficulty as gDifficulty } from './GameData';
 import { Gem } from './Gem';
 const { ccclass, property } = _decorator;
 
@@ -25,18 +24,19 @@ export class SlotManager extends Component {
     @property({ type: Node, displayName: '菠萝图 Sprite 节点' })
     pineappleSprite: Node = null;
 
-    @property({ displayName: '打乱程度', range: [0, 1, 0.05], slide: true })
-    intensity: number = 0.6;
+    /** 区域内同色聚集强度：1 = 不整理（自然混杂，最接近参考 playable），越小越聚集成块 */
+    @property({ displayName: '错位聚集强度（1=不整理）', range: [0, 1, 0.05], slide: true })
+    intensity: number = 1;
 
-    @property({ displayName: '难度（0全对→1全乱）', range: [0, 1, 0.05], slide: true })
-    difficulty: number = 1.0;
+    /** 错位区域占全图比例：0.035 ≈ 18 格，0.05 ≈ 26 格。越小越简单 */
+    @property({ displayName: '错位区域占比（0.035≈18格）', range: [0, 0.3, 0.005], slide: true })
+    difficulty: number = 0.035;
 
     readonly slots: SlotEntry[] = [];
     private _spriteUI: UITransform = null;
+    private _neighbors: number[][] = null;
 
     onLoad() {
-        if (gDifficulty !== undefined) this.difficulty = gDifficulty;
-
         if (SLOT_DATA.length === 0) {
             console.log('[SlotManager] SLOT_DATA 为空，跳过');
             return;
@@ -96,28 +96,56 @@ export class SlotManager extends Component {
         console.log('[SlotManager] 已实例化 ' + this.slots.length + ' 颗宝石');
     }
 
-    // ── FY 洗牌 + 美化（保证各色总数不变、自然成块）──
+    // ── 局部打乱 + 局部整理 ──
+    // Playable 的“简单”不是错得少，而是错得集中：
+    // 只打乱一小片连通区域，让玩家一眼看到明显的错色块，几次操作就能修好。
 
     private shuffleGems(colors: number[]) {
         const D = this.difficulty;
         if (D <= 0) return;
 
-        this.partialShuffle(colors, D);
+        // 区域大小 = 总坑位 × 占比，至少 6 格
+        const size = Math.min(colors.length, Math.max(6, Math.round(colors.length * D)));
+        const seed = Math.floor(Math.random() * colors.length);
+        const region = this.collectRegion(seed, size);
+
+        this.scrambleRegion(colors, region);
 
         if (this.intensity < 1) {
-            this.beautify(colors, this.intensity);
+            this.beautifyRegion(colors, region);
         }
     }
 
-    private partialShuffle(colors: number[], D: number) {
-        const n = colors.length;
-        const count = Math.floor(n * D);
-        const indices = [...Array(n).keys()];
-        this.fyShuffle(indices);
-        const pick = indices.slice(0, count);
-        const vals = pick.map(i => colors[i]);
+    /** 从 seed 出发按 8 方向 BFS 收集一片连通区域 */
+    private collectRegion(seed: number, size: number): number[] {
+        const neigh = this.buildNeighbors();
+        const region: number[] = [];
+        const seen = new Set<number>([seed]);
+        const queue: number[] = [seed];
+
+        while (queue.length > 0 && region.length < size) {
+            const x = queue.shift()!;
+            region.push(x);
+            const nb = neigh[x].slice();
+            this.fyShuffle(nb);
+            for (const k of nb) {
+                if (!seen.has(k)) { seen.add(k); queue.push(k); }
+            }
+        }
+        return region;
+    }
+
+    /** 只打乱区域内宝石的颜色，区域外保持原样 */
+    private scrambleRegion(colors: number[], region: number[]): void {
+        const original = region.map(i => colors[i]);
+        const vals = original.slice();
         this.fyShuffle(vals);
-        for (let i = 0; i < count; i++) colors[pick[i]] = vals[i];
+
+        // 极小概率洗回原样，强制交换一次
+        if (vals.length > 1 && vals.every((v, k) => v === original[k])) {
+            const t = vals[0]; vals[0] = vals[1]; vals[1] = t;
+        }
+        for (let i = 0; i < region.length; i++) colors[region[i]] = vals[i];
     }
 
     private fyShuffle(arr: number[]) {
@@ -127,36 +155,41 @@ export class SlotManager extends Component {
         }
     }
 
-    private beautify(colors: number[], I: number) {
+    /** 只在区域内交换颜色，让同色相邻，形成明显的大块 */
+    private beautifyRegion(colors: number[], region: number[]): void {
         const neigh = this.buildNeighbors();
-        const passes = Math.floor(4 + (1 - I) * 16);
+        const inRegion = new Set(region);
+        const passes = Math.floor(4 + (1 - this.intensity) * 16);
 
         for (let p = 0; p < passes; p++) {
             let anySwap = false;
-            for (let i = 0; i < colors.length; i++) {
+            for (const i of region) {
                 const myC = colors[i];
                 let same = 0;
-                for (const k of neigh[i]) { if (colors[k] === myC) same++; }
-                if (same >= 2) continue;
+                for (const k of neigh[i]) {
+                    if (inRegion.has(k) && colors[k] === myC) same++;
+                }
+                if (same >= 1) continue;
 
-                for (const j of neigh[i]) {
-                    if (colors[j] === myC) continue;
+                for (const j of region) {
+                    if (i === j || colors[j] === myC) continue;
                     const jC = colors[j];
 
                     let iGain = 0, jGain = 0;
                     for (const k of neigh[i]) {
-                        const c = k === j ? myC : colors[k];
+                        const c = k === j ? jC : colors[k];
                         if (c === jC) iGain++;
                     }
                     for (const k of neigh[j]) {
-                        const c = k === i ? jC : colors[k];
+                        const c = k === i ? myC : colors[k];
                         if (c === myC) jGain++;
                     }
 
-                    let jSame = 0;
+                    let iSame = 0, jSame = 0;
+                    for (const k of neigh[i]) { if (colors[k] === myC) iSame++; }
                     for (const k of neigh[j]) { if (colors[k] === jC) jSame++; }
 
-                    if (iGain + jGain > same + jSame) {
+                    if (iGain + jGain > iSame + jSame) {
                         [colors[i], colors[j]] = [colors[j], colors[i]];
                         anySwap = true;
                         break;
@@ -167,8 +200,10 @@ export class SlotManager extends Component {
         }
     }
 
+    /** 8 方向邻接表，只算一次并缓存（526 格时构建约 27 万次比较） */
     private buildNeighbors(): number[][] {
-        return this.slots.map((s, i) => {
+        if (this._neighbors) return this._neighbors;
+        this._neighbors = this.slots.map((s, i) => {
             const ns: number[] = [];
             for (let j = 0; j < this.slots.length; j++) {
                 if (i === j) continue;
@@ -179,6 +214,7 @@ export class SlotManager extends Component {
             }
             return ns;
         });
+        return this._neighbors;
     }
 
     // ── 查询接口 ──

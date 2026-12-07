@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, Sprite, Button, UITransform, EventTouch, Vec3, v3, tween, instantiate, director } from 'cc';
+import { _decorator, Component, Node, Sprite, UITransform, EventTouch, Vec3, v3, tween, instantiate } from 'cc';
 import { SlotManager } from './SlotManager';
 import { Selector } from './Selector';
 import { Gem } from './Gem';
@@ -14,8 +14,8 @@ export class MoveHandler extends Component {
     @property({ type: Node })
     trayNode: Node = null;
 
-    @property({ type: Node })
-    winCanvas: Node = null;
+    @property({ type: Node, displayName: '结算面板（Panel 节点）' })
+    resultPanel: Node = null;
 
     @property({ displayName: '移动动画时长(秒)', range: [0.05, 0.5, 0.05], slide: true })
     animDuration: number = 0.1;
@@ -27,6 +27,9 @@ export class MoveHandler extends Component {
     private _traySelected: Gem[] = [];
 
     onLoad() {
+        // 结算面板开场隐藏，由 tryWin() 在通关时激活
+        if (this.resultPanel) this.resultPanel.active = false;
+
         this._selector = this.node.getComponent(Selector);
         this._slotManager = this.pineappleNode.getComponent(SlotManager);
         if (!this._selector || !this._slotManager) return;
@@ -234,19 +237,9 @@ export class MoveHandler extends Component {
 
     private tryWin() {
         const won = this._slotManager.slots.every(e => e.gem !== null && e.gemColor === e.targetColor);
-        if (won && this.winCanvas) {
-            this.winCanvas.active = true;
-            this.bindHomeButton();
+        if (won && this.resultPanel) {
+            this.resultPanel.active = true;
         }
-    }
-
-    private bindHomeButton() {
-        const home = this.winCanvas.getChildByPath('Panel/Home')?.getComponent(Button);
-        if (home) home.node.on(Button.EventType.CLICK, this.goHome);
-    }
-
-    private goHome() {
-        director.loadScene('start');
     }
 
     private clearTraySelection(count: number) {

@@ -1,4 +1,4 @@
-import { _decorator, Component, Node, tween, v3, EventTouch } from 'cc';
+import { _decorator, Component, Node, Tween, tween, v3, EventTouch } from 'cc';
 import { eventBus, GEM_TAP } from './events/GameEventBus';
 const { ccclass } = _decorator;
 
@@ -6,7 +6,7 @@ const { ccclass } = _decorator;
 export class Gem extends Component {
     colorId: number = 0;
 
-    private _tween: any = null;
+    private _tween: Tween<Node> = null;
 
     onLoad() {
         this.node.on(Node.EventType.TOUCH_START, this.onTouch, this);
