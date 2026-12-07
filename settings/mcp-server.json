@@ -1,0 +1,8 @@
+{
+  "port": 3000,
+  "autoStart": true,
+  "enableDebugLog": false,
+  "enableAuth": false,
+  "authToken": "",
+  "maxRequestsPerMinute": 60
+}

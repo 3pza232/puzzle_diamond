@@ -3,7 +3,7 @@
   "splash-setting": {
     "logo": {
       "image": "project://settings/菠萝1.png",
-      "type": "custom"
+      "type": "none"
     },
     "background": {
       "color": {
@@ -13,6 +13,7 @@
         "w": 0.7529411764705882
       },
       "type": "color"
-    }
+    },
+    "totalTime": 500
   }
 }
