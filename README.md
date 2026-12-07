@@ -2,6 +2,10 @@
 
 基于 **Cocos Creator 3.8.8** 开发的钻石拼图类 **Playable Ads（试玩广告）**：点击连通同色宝石，移入托盘或目标坑位，全部归位即通关。
 
+## 演示
+
+https://github.com/user-attachments/assets/0cf2f993-fabf-4eee-8b24-c8536e76dc42
+
 ## 交付物
 
 | 内容 | 路径 |
@@ -29,7 +33,3 @@
 ## 文档
 
 - [设计文档](doc/README.md) — 技术选型、实现思路、Playable 指标、拆解还原、协作思考
-
-## 演示
-
-https://github.com/user-attachments/assets/9f3ad73e-3f16-4ff1-9825-c9832de33a9e
